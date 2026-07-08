@@ -7,6 +7,7 @@ import models.Patient;
 import service.PatientService;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class PatientServiceImpl implements PatientService {
     private Database  database;
@@ -17,83 +18,99 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public String addPatientsToHospital(Long id, List<Patient> patients) {
-        for (Hospital h : database.getHospitals()) {
-            if(h.getId() == id){
-                h.getPatients().addAll(patients);
-                return "Patients added!";
-            }
+        Hospital hospital = database.getHospitals()
+                .stream()
+                .filter(h -> h.getId().equals(id))
+                .findFirst()
+                .orElse(null);
+
+        if (hospital != null) {
+            hospital.getPatients().addAll(patients);
+            return "Patients added successfully";
         }
+
         throw new NotFoundException("Not found with id " + id);
     }
 
     @Override
     public Patient getPatientById(Long id) {
-        for (Hospital h : database.getHospitals()) {
-            for (Patient patient : h.getPatients()) {
-                if (patient.getId() == id) {
-                    return  patient;
-            }
-            }
-        }
-        throw new NotFoundException("Not found with id " + id);
+        return database.getHospitals()
+                .stream()
+                .flatMap(hospital -> hospital.getPatients().stream())
+                .filter(patient -> patient.getId().equals(id))
+                .findFirst()
+                .orElse(null);
     }
 
     @Override
     public Map<Integer, Patient> getPatientByAge() {
         Map<Integer, Patient> patientMap = new HashMap<>();
-        for (Hospital hospital : database.getHospitals()) {
-            for (Patient patient : hospital.getPatients()) {
-                patientMap.put(patient.getAge(), patient);
+        return database.getHospitals()
+                .stream()
+                .flatMap(hospital -> hospital.getPatients().stream())
+                .collect(Collectors.toMap(
+                        Patient::getAge,
+                        patient -> patient,
+                        (p1, p2) -> p1
+                ));
             }
-        }
-        return patientMap;
-    }
 
     @Override
     public List<Patient> sortPatientsByAge(String ascOrDesc) {
         List<Patient> patients = new ArrayList<>();
-        for (Hospital hospital : database.getHospitals()) {
-            patients.addAll(hospital.getPatients());
-        }
         if (ascOrDesc.equalsIgnoreCase("asc")) {
-            patients.sort(Comparator.comparingInt(Patient::getAge));
-        } else if (ascOrDesc.equalsIgnoreCase("desc")) {
-            patients.sort(Comparator.comparingInt(Patient::getAge).reversed()
-            );
-        }return patients;
+            return database.getHospitals()
+                    .stream()
+                    .flatMap(hospital -> hospital.getPatients().stream())
+                    .sorted(Comparator.comparingInt(Patient::getAge))
+                    .toList();
+        } else {
+            return database.getHospitals()
+                    .stream()
+                    .flatMap(hospital -> hospital.getPatients().stream())
+                    .sorted(Comparator.comparingInt(Patient::getAge).reversed())
+                    .toList();
+        }
     }
     @Override
     public String add(Long hospitalId, Patient patient) {
-        for (Hospital hospital : database.getHospitals()) {
-            if (hospital.getId().equals(hospitalId)) {
-                hospital.getPatients().add(patient);
-                return "Patient added successfully";
-            }
+
+        Hospital hospital = database.getHospitals()
+                .stream()
+                .filter(h -> h.getId().equals(hospitalId))
+                .findFirst()
+                .orElse(null);
+        if (hospital != null) {
+            hospital.getPatients().add(patient);
+            return "Patient added successfully";
         }
         throw new NotFoundException("Not found with id " + hospitalId);
     }
 
     @Override
     public void removeById(Long id) {
-        for (Hospital hospital : database.getHospitals()) {
-            hospital.getPatients()
-                    .removeIf(patient -> patient.getId().equals(id));
+        database.getHospitals().forEach(hospital -> hospital.getPatients()
+                .removeIf(patient -> patient.getId().equals(id)));
         }
-    }
 
     @Override
     public String updateById(Long id, Patient patient) {
-        for (Hospital hospital : database.getHospitals()) {
-            for (Patient p : hospital.getPatients()) {
-                if (p.getId().equals(id)) {
-                    p.setFirstName(patient.getFirstName());
-                    p.setLastName(patient.getLastName());
-                    p.setAge(patient.getAge());
-                    p.setGender(patient.getGender());
-                    return "Patient updated successfully";
+        Patient foundPatient = database.getHospitals()
+                .stream()
+                .flatMap(hospital -> hospital.getPatients().stream())
+                .filter(p -> p.getId().equals(id))
+                .findFirst()
+                .orElse(null);
+
+        if (foundPatient != null) {
+
+            foundPatient.setFirstName(patient.getFirstName());
+            foundPatient.setLastName(patient.getLastName());
+            foundPatient.setAge(patient.getAge());
+            foundPatient.setGender(patient.getGender());
+
+            return "Patient updated successfully";
                 }
-            }
-        }
         throw new NotFoundException("Not found with id " + id);
     }
 }

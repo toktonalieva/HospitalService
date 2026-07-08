@@ -7,6 +7,7 @@ import models.Doctor;
 import models.Hospital;
 import service.DoctorService;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
@@ -19,71 +20,70 @@ public class DoctorServiceImpl implements DoctorService {
 
     @Override
     public Doctor findDoctorById(Long id) {
-        for (Hospital hospital : database.getHospitals()) {
-            for (Doctor doctor : hospital.getDoctors()) {
-                if (doctor.getId().equals(id)) {
-                    return doctor;
-                }
+        return database.getHospitals()
+                .stream()
+                .flatMap(hospital -> hospital.getDoctors().stream())
+                .filter(doctor -> doctor.getId().equals(id))
+                .findFirst()
+                .orElse(null);
+}
 
-            }
-        }
-        throw new NotFoundException("Not found with id " + id);
-    }
 
     @Override
     public String assignDoctorToDepartment(Long departmentId, List<Long> doctorsId) {
-        Department foundDepartment = null;
-        for (Hospital hospital : database.getHospitals()) {
-            for (Department department : hospital.getDepartments()) {
-                if (department.getId().equals(departmentId)) {
-                    foundDepartment = department;
-                    break;
-                }
-            }
-        }
-        if (foundDepartment == null) {
+        Department department = database.getHospitals()
+                .stream()
+                .flatMap(hospital -> hospital.getDepartments().stream())
+                .filter(d -> d.getId().equals(departmentId))
+                .findFirst()
+                .orElse(null);
+        if (department == null) {
             return "Department not found";
         }
-        for (Long doctorId : doctorsId) {
-            Doctor doctor = findDoctorById(doctorId);
-            if (doctor != null) {
-                foundDepartment.getDoctors().add(doctor);
-            }
+        List<Doctor> doctors = database.getHospitals()
+                .stream()
+                .flatMap(hospital -> hospital.getDoctors().stream())
+                .filter(doctor -> doctorsId.contains(doctor.getId()))
+                .toList();
 
-        }
+        department.getDoctors().addAll(doctors);
+
         return "Doctors assigned successfully";
     }
 
 
     @Override
     public List<Doctor> getAllDoctorsByHospitalId(Long id) {
-        for (Hospital hospital : database.getHospitals()) {
-            if (hospital.getId().equals(id)) {
-                return hospital.getDoctors();
-            }
-        }
-        throw new NotFoundException("Not found with id " + id);
+
+        return database.getHospitals()
+                .stream()
+                .filter(hospital -> hospital.getId().equals(id))
+                .findFirst()
+                .map(Hospital::getDoctors)
+                .orElse(new ArrayList<>());
     }
 
     @Override
     public List<Doctor> getAllDoctorsByDepartmentId(Long id) {
-        for (Hospital hospital : database.getHospitals()) {
-            for (Department department : hospital.getDepartments()) {
-                if (department.getId().equals(id)) {
-                    return department.getDoctors();
-                }
-            }
-        }
-        throw new NotFoundException("Not found with id " + id);
+        return database.getHospitals()
+                .stream()
+                .flatMap(hospital -> hospital.getDepartments().stream())
+                .filter(department -> department.getId().equals(id))
+                .findFirst()
+                .map(Department::getDoctors)
+                .orElse(new ArrayList<>());
     }
 
     @Override
     public String add(Long hospitalId, Doctor doctor) {
-        for (Hospital hospital : database.getHospitals()) {
-            if (hospital.getId().equals(hospitalId)) {
-                hospital.getDoctors().add(doctor);
-                return "Doctor added successfully";
-            }
+        Hospital hospital = database.getHospitals()
+                .stream()
+                .filter(h -> h.getId().equals(hospitalId))
+                .findFirst()
+                .orElse(null);
+        if (hospital != null) {
+            hospital.getDoctors().add(doctor);
+            return "Doctor added successfully";
         }
         throw new NotFoundException("Not found with id " + hospitalId);
     }
